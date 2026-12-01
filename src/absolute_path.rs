@@ -6,17 +6,19 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-/// How [`AbsolutePathExt::as_sandboxed_absolute`] treats a final symlink.
+/// How the last path component is treated once the whole path has been
+/// resolved inside the sandbox.
 ///
-/// `rename` and `delete` must keep the final name: the kernel does not
-/// dereference a final symlink for those operations, so resolving it would
-/// move or remove the link's target instead of the link.
+/// Every component, intermediate symlinks included, is resolved and the
+/// resolved path is checked before this policy applies. The policy exists
+/// because the kernel does not dereference a final symlink for rename and
+/// unlink; resolving it there would move or remove the link's target.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum FinalComponent {
+pub enum FinalSymlink {
     /// Follow a final symlink, as opening or stat-ing a path does.
     Follow,
-    /// Keep the final name, as rename and unlink do.
-    Keep,
+    /// Leave a final symlink in place, as rename and unlink do.
+    DontFollow,
 }
 
 /// This trait extends `Path` and `PathBuf` to provide a method to convert a relative path to an absolute path.
@@ -33,7 +35,7 @@ pub trait AbsolutePathExt {
     fn as_sandboxed_absolute(
         &self,
         sandbox: &Path,
-        final_component: FinalComponent,
+        final_symlink: FinalSymlink,
     ) -> std::result::Result<PathBuf, std::io::Error>;
 }
 
@@ -50,7 +52,7 @@ impl AbsolutePathExt for PathBuf {
     fn as_sandboxed_absolute(
         &self,
         sandbox: &Path,
-        final_component: FinalComponent,
+        final_symlink: FinalSymlink,
     ) -> std::result::Result<PathBuf, std::io::Error> {
         let sandbox = fs::canonicalize(sandbox)?;
 
@@ -60,9 +62,9 @@ impl AbsolutePathExt for PathBuf {
             self.clone()
         };
 
-        let resolved = match final_component {
-            FinalComponent::Follow => resolve_within(&candidate)?,
-            FinalComponent::Keep => match (candidate.parent(), candidate.file_name()) {
+        let resolved = match final_symlink {
+            FinalSymlink::Follow => resolve_within(&candidate)?,
+            FinalSymlink::DontFollow => match (candidate.parent(), candidate.file_name()) {
                 (Some(parent), Some(name)) => resolve_within(parent)?.join(name),
                 _ => resolve_within(&candidate)?,
             },
@@ -83,9 +85,9 @@ impl AbsolutePathExt for std::path::Path {
     fn as_sandboxed_absolute(
         &self,
         sandbox: &Path,
-        final_component: FinalComponent,
+        final_symlink: FinalSymlink,
     ) -> std::result::Result<PathBuf, std::io::Error> {
-        PathBuf::from(self).as_sandboxed_absolute(sandbox, final_component)
+        PathBuf::from(self).as_sandboxed_absolute(sandbox, final_symlink)
     }
 }
 
@@ -338,7 +340,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let relative_path = PathBuf::from("file.txt");
         let absolute_path = relative_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
         assert!(absolute_path.is_absolute());
         assert!(absolute_path.starts_with(canonical_sandbox(&sandbox)));
@@ -351,7 +353,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let outside_path = sandbox.path().parent().unwrap().join("outside/file.txt");
         outside_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
     }
 
@@ -361,7 +363,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let relative_path = PathBuf::from("../file.txt");
         relative_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
     }
 
@@ -370,7 +372,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let empty_path = PathBuf::new();
         let absolute_path = empty_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
         assert_eq!(absolute_path, canonical_sandbox(&sandbox));
     }
@@ -378,8 +380,7 @@ mod tests {
     #[test]
     fn test_root_path_in_sandbox() {
         let sandbox = tempfile::TempDir::new().unwrap();
-        let result =
-            PathBuf::from("/").as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow);
+        let result = PathBuf::from("/").as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow);
         assert!(result.is_err());
     }
 
@@ -387,7 +388,7 @@ mod tests {
     fn test_multiple_consecutive_slashes_in_sandbox() {
         let sandbox = tempfile::TempDir::new().unwrap();
         let absolute_path = PathBuf::from("src//main.rs")
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
         assert!(absolute_path.is_absolute());
         assert!(absolute_path.starts_with(canonical_sandbox(&sandbox)));
@@ -400,7 +401,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let relative_path = PathBuf::from("///../../../....//");
         relative_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
     }
 
@@ -410,7 +411,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let relative_path = PathBuf::from("nested/../../../../file.txt");
         relative_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
     }
 
@@ -420,7 +421,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let relative_path = PathBuf::from("./././.././../file.txt");
         relative_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
     }
 
@@ -429,7 +430,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let relative_path = PathBuf::from("file.txt///");
         let absolute_path = relative_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
         assert!(absolute_path.is_absolute());
         assert!(absolute_path.starts_with(canonical_sandbox(&sandbox)));
@@ -442,7 +443,7 @@ mod tests {
         let sandbox = tempfile::TempDir::new().unwrap();
         let some_malicious_path = PathBuf::from("///file.txt");
         some_malicious_path
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
     }
 
@@ -458,7 +459,7 @@ mod tests {
     fn test_missing_file_inside_sandbox_resolves_inside() {
         let sandbox = tempfile::TempDir::new().unwrap();
         let absolute_path = PathBuf::from("new.txt")
-            .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+            .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
             .unwrap();
         assert_eq!(absolute_path, canonical_sandbox(&sandbox).join("new.txt"));
     }
@@ -474,7 +475,7 @@ mod tests {
         std::os::unix::fs::symlink(&real, &alias).unwrap();
 
         let absolute_path = PathBuf::from("file.txt")
-            .as_sandboxed_absolute(&alias, FinalComponent::Follow)
+            .as_sandboxed_absolute(&alias, FinalSymlink::Follow)
             .unwrap();
         assert_eq!(
             absolute_path,
@@ -494,7 +495,7 @@ mod tests {
             symlink("real.txt", sandbox.path().join("link")).unwrap();
 
             let resolved = PathBuf::from("link")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
                 .unwrap();
             assert_eq!(
                 resolved,
@@ -513,8 +514,20 @@ mod tests {
             )
             .unwrap();
 
-            let result = PathBuf::from("escape")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow);
+            let result =
+                PathBuf::from("escape").as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow);
+            assert!(result.is_err());
+        }
+
+        #[test]
+        fn test_rejects_file_below_symlinked_directory_outside() {
+            let sandbox = tempfile::TempDir::new().unwrap();
+            let outside = tempfile::TempDir::new().unwrap();
+            fs::write(outside.path().join("config"), "victim").unwrap();
+            symlink(outside.path(), sandbox.path().join("git-link")).unwrap();
+
+            let result = PathBuf::from("git-link/config")
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow);
             assert!(result.is_err());
         }
 
@@ -528,8 +541,8 @@ mod tests {
             )
             .unwrap();
 
-            let result = PathBuf::from("escape")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow);
+            let result =
+                PathBuf::from("escape").as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow);
             assert!(result.is_err());
         }
 
@@ -540,7 +553,7 @@ mod tests {
             symlink(sandbox.path().join("real.txt"), sandbox.path().join("link")).unwrap();
 
             let resolved = PathBuf::from("link")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
                 .unwrap();
             assert_eq!(
                 resolved,
@@ -560,7 +573,7 @@ mod tests {
             .unwrap();
 
             let resolved = PathBuf::from("escape")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Keep)
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::DontFollow)
                 .unwrap();
             assert_eq!(resolved, canonical_sandbox(&sandbox).join("escape"));
         }
@@ -573,7 +586,7 @@ mod tests {
             symlink(outside.path(), sandbox.path().join("dir-link")).unwrap();
 
             let result = PathBuf::from("dir-link/victim.txt")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Keep);
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::DontFollow);
             assert!(result.is_err());
         }
 
@@ -589,7 +602,7 @@ mod tests {
             symlink(&sibling, inside.join("out")).unwrap();
 
             let result = PathBuf::from("sub/out/../outside.txt")
-                .as_sandboxed_absolute(&sandbox, FinalComponent::Follow);
+                .as_sandboxed_absolute(&sandbox, FinalSymlink::Follow);
             assert!(result.is_err());
         }
 
@@ -601,7 +614,7 @@ mod tests {
             symlink("sub", sandbox.path().join("link")).unwrap();
 
             let resolved = PathBuf::from("link/../file.txt")
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow)
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow)
                 .unwrap();
             assert_eq!(
                 resolved,
@@ -616,7 +629,7 @@ mod tests {
             symlink("a", sandbox.path().join("b")).unwrap();
 
             let result =
-                PathBuf::from("a").as_sandboxed_absolute(sandbox.path(), FinalComponent::Follow);
+                PathBuf::from("a").as_sandboxed_absolute(sandbox.path(), FinalSymlink::Follow);
             assert!(result.is_err());
         }
 
@@ -624,7 +637,7 @@ mod tests {
         fn test_keep_empty_path_resolves_to_sandbox() {
             let sandbox = tempfile::TempDir::new().unwrap();
             let resolved = PathBuf::new()
-                .as_sandboxed_absolute(sandbox.path(), FinalComponent::Keep)
+                .as_sandboxed_absolute(sandbox.path(), FinalSymlink::DontFollow)
                 .unwrap();
             assert_eq!(resolved, canonical_sandbox(&sandbox));
         }

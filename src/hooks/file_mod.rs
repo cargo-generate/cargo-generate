@@ -1,4 +1,4 @@
-use crate::absolute_path::{AbsolutePathExt, FinalComponent};
+use crate::absolute_path::{AbsolutePathExt, FinalSymlink};
 use console::style;
 use rhai::{Array, Dynamic, Module};
 use std::io::Write;
@@ -14,7 +14,7 @@ pub fn create_module(dir: &Path) -> Module {
         let dir = dir.clone();
 
         move |path: &str| -> HookResult<bool> {
-            let path = to_sandboxed_absolute_path(&dir, path, FinalComponent::Follow)?;
+            let path = to_sandboxed_absolute_path(&dir, path, FinalSymlink::Follow)?;
             Ok(path.exists())
         }
     });
@@ -23,8 +23,8 @@ pub fn create_module(dir: &Path) -> Module {
         let dir = dir.clone();
 
         move |from: &str, to: &str| -> HookResult<()> {
-            let from = to_sandboxed_absolute_path(&dir, from, FinalComponent::Keep)?;
-            let to = to_sandboxed_absolute_path(&dir, to, FinalComponent::Keep)?;
+            let from = to_sandboxed_absolute_path(&dir, from, FinalSymlink::DontFollow)?;
+            let to = to_sandboxed_absolute_path(&dir, to, FinalSymlink::DontFollow)?;
             std::fs::rename(from, to).map_err(|e| e.to_string())?;
             Ok(())
         }
@@ -34,7 +34,7 @@ pub fn create_module(dir: &Path) -> Module {
         let dir = dir.clone();
 
         move |file: &str| -> HookResult<()> {
-            let path = to_sandboxed_absolute_path(&dir, file, FinalComponent::Keep)?;
+            let path = to_sandboxed_absolute_path(&dir, file, FinalSymlink::DontFollow)?;
             if path.exists() {
                 if path.is_file() {
                     std::fs::remove_file(path).map_err(|e| e.to_string())?;
@@ -50,7 +50,7 @@ pub fn create_module(dir: &Path) -> Module {
         let dir = dir.clone();
 
         move |file: &str, content: &str| -> HookResult<()> {
-            let file = to_sandboxed_absolute_path(&dir, file, FinalComponent::Follow)?;
+            let file = to_sandboxed_absolute_path(&dir, file, FinalSymlink::Follow)?;
             std::fs::write(file, content).map_err(|e| e.to_string())?;
             Ok(())
         }
@@ -60,7 +60,7 @@ pub fn create_module(dir: &Path) -> Module {
         let dir = dir.clone();
 
         move |file: &str, content: Array| -> HookResult<()> {
-            let file = to_sandboxed_absolute_path(&dir, file, FinalComponent::Follow)?;
+            let file = to_sandboxed_absolute_path(&dir, file, FinalSymlink::Follow)?;
             let mut file = std::fs::File::create(file).map_err(|e| e.to_string())?;
             for v in content.iter() {
                 writeln!(file, "{v}").map_err(|e| e.to_string())?;
@@ -89,7 +89,7 @@ fn listdir(base_dir: &Path, path: &str) -> HookResult<Array> {
     let entries = std::fs::read_dir(to_sandboxed_absolute_path(
         base_dir,
         path,
-        FinalComponent::Follow,
+        FinalSymlink::Follow,
     )?)
     .map_err(|e| e.to_string())?
     .filter_map(|e| e.ok())
@@ -103,10 +103,10 @@ fn listdir(base_dir: &Path, path: &str) -> HookResult<Array> {
 fn to_sandboxed_absolute_path(
     sandbox_dir: &Path,
     any_path: &str,
-    final_component: FinalComponent,
+    final_symlink: FinalSymlink,
 ) -> HookResult<PathBuf> {
     Ok(PathBuf::from(any_path)
-        .as_sandboxed_absolute(sandbox_dir, final_component)
+        .as_sandboxed_absolute(sandbox_dir, final_symlink)
         .map_err(|_| invalid_path(any_path))?)
 }
 
@@ -123,7 +123,7 @@ mod tests {
     use std::io::Write;
 
     use crate::{
-        absolute_path::FinalComponent,
+        absolute_path::FinalSymlink,
         hooks::{create_rhai_engine, RhaiHooksContext},
         template::LiquidObjectResource,
     };
@@ -136,7 +136,7 @@ mod tests {
         let tmp_dir_path = std::fs::canonicalize(tmp_dir.path()).unwrap();
 
         let absolute_path =
-            super::to_sandboxed_absolute_path(tmp_dir.path(), "Cargo.toml", FinalComponent::Follow)
+            super::to_sandboxed_absolute_path(tmp_dir.path(), "Cargo.toml", FinalSymlink::Follow)
                 .unwrap();
         assert_eq!(absolute_path, tmp_dir_path.join("Cargo.toml"));
 
@@ -144,7 +144,7 @@ mod tests {
         let absolute_path = super::to_sandboxed_absolute_path(
             tmp_dir.path(),
             path.to_str().unwrap(),
-            FinalComponent::Follow,
+            FinalSymlink::Follow,
         )
         .unwrap();
         assert_eq!(absolute_path, tmp_dir_path);
