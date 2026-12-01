@@ -10,6 +10,8 @@ use tempfile::TempDir;
 
 pub struct ProjectBuilder {
     files: Vec<(String, String)>,
+    #[cfg(unix)]
+    symlinks: Vec<(String, std::path::PathBuf)>,
     submodules: Vec<(String, String)>,
     root: TempDir,
     git: bool,
@@ -20,6 +22,8 @@ pub struct ProjectBuilder {
 pub fn tempdir() -> ProjectBuilder {
     ProjectBuilder {
         files: Vec::new(),
+        #[cfg(unix)]
+        symlinks: Vec::new(),
         submodules: Vec::new(),
         root: tempfile::Builder::new()
             .prefix("cargo-generate")
@@ -55,6 +59,17 @@ impl ProjectBuilder {
     pub fn file(mut self, name: &str, contents: impl AsRef<str>) -> Self {
         self.files
             .push((name.to_string(), contents.as_ref().to_string()));
+        self
+    }
+
+    /// Adds a symlink, tracked by the template repository once `init_git` is set.
+    ///
+    /// Unix only: a Windows symlink needs privileges the test runner does not
+    /// reliably have, and git checks out the same entry as a plain file there.
+    #[cfg(unix)]
+    pub fn symlink(mut self, name: &str, target: impl AsRef<std::path::Path>) -> Self {
+        self.symlinks
+            .push((name.to_string(), target.as_ref().to_path_buf()));
         self
     }
 
@@ -129,6 +144,18 @@ impl ProjectBuilder {
                 .unwrap_or_else(|_| panic!("couldn't create file {path:?}"))
                 .write_all(contents.as_ref())
                 .unwrap_or_else(|_| panic!("couldn't write to file {path:?}: {contents:?}"));
+        }
+
+        #[cfg(unix)]
+        for (name, target) in self.symlinks.iter() {
+            let link = path.join(name);
+            let parent = link
+                .parent()
+                .unwrap_or_else(|| panic!("couldn't find parent dir of {link:?}"));
+            fs::create_dir_all(parent)
+                .unwrap_or_else(|_| panic!("couldn't create {parent:?} directory"));
+            std::os::unix::fs::symlink(target, &link)
+                .unwrap_or_else(|_| panic!("couldn't create symlink {link:?} -> {target:?}"));
         }
 
         if self.git {
