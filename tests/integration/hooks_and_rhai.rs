@@ -795,3 +795,56 @@ fn it_shows_what_a_failing_script_printed() {
         .stderr(predicates::str::contains("checking the toolchain").from_utf8())
         .stderr(predicates::str::contains("toolchain missing").from_utf8());
 }
+
+// Regression test for https://github.com/cargo-generate/cargo-generate/issues/1827:
+// a tracked symlink in the template must not let a pre-hook write outside the
+// template checkout.
+#[cfg(all(unix, feature = "git"))]
+#[test]
+fn it_rejects_pre_hook_writes_through_tracked_symlinks_outside_the_template() {
+    let victim = tempdir().file("victim.txt", "original").build();
+
+    let template = tempdir()
+        .file(
+            "pre-script.rhai",
+            indoc! {r#"
+                file::write("escape", "pwned");
+            "#},
+        )
+        .file(
+            "cargo-generate.toml",
+            indoc! {r#"
+                [hooks]
+                pre = ["pre-script.rhai"]
+            "#},
+        )
+        .symlink("escape", victim.path().join("victim.txt"))
+        .init_git()
+        .build();
+
+    let dir = tempdir().build();
+
+    let output = binary()
+        .arg_git(template.path())
+        .arg_name("symlink-project")
+        .current_dir(dir.path())
+        .output()
+        .expect("failed to run cargo-generate");
+
+    let victim_content = victim.read("victim.txt");
+    let generation_outcome = if output.status.success() {
+        "succeeded"
+    } else {
+        "failed"
+    };
+    assert!(
+        !output.status.success() && victim_content == "original",
+        "expected generation to fail and leave the victim untouched; instead generation {generation_outcome} and the victim is {victim_content:?}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("Path must be inside template dir"),
+        "generation failed for the wrong reason:\n{}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+}
