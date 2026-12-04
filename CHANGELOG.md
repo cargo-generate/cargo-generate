@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/cargo-generate/cargo-generate/compare/0.24.0...HEAD)
 
+## [0.26.1] 2026-12-04
+[0.26.1]: https://github.com/cargo-generate/cargo-generate/compare/0.26.0...0.26.1
+
+### 📖 Documentation
+
+- Explain when template hooks run ([#1819](https://github.com/cargo-generate/cargo-generate/issues/1819))
+
+### 🤕 Fixes
+
+- Confine hook filesystem access to the template dir ([#1833](https://github.com/cargo-generate/cargo-generate/issues/1833))
+
+
 ## [0.26.0] 2026-10-30
 [0.26.0]: https://github.com/cargo-generate/cargo-generate/compare/0.25.1...0.26.0
 
