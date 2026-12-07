@@ -264,7 +264,13 @@ fn generate_inner(args: GenerateArgs) -> Result<PathBuf> {
             &retained_hook_files,
         )?;
 
-        if !args.no_workspace {
+        let no_workspace = args.no_workspace
+            || config
+                .template
+                .as_ref()
+                .and_then(|template| template.no_workspace)
+                .unwrap_or(false);
+        if !no_workspace {
             match workspace_member::add_to_workspace(&project_path)? {
                 WorkspaceMemberStatus::Added(workspace_cargo_toml) => {
                     should_initialize_git = with_force;
