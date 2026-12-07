@@ -18,7 +18,7 @@ dialoguer = "~0.12"
 env_logger = "~0.11"
 fastrand = { version = "~2.5", optional = true }
 fs-err = "~3.3"
-gix = { version = "~0.90", default-features = false, optional = true, features = [
+gix = { version = "~0.91", default-features = false, optional = true, features = [
     "sha1",
     "revision",
     "worktree-mutation",
@@ -48,9 +48,9 @@ serde = { version = "~1.0", features = ["derive"] }
 tempfile = "3.27.0"
 thiserror = "~2.0"
 time = "~0.3"
-toml = { version = "~1.1", features = ["preserve_order"] }
+toml = { version = "~1.2", features = ["preserve_order"] }
 walkdir = "~2.5"
-cargo-util-schemas = "~0.14"
+cargo-util-schemas = "~0.15"
 glob = "~0.3"
 
 [features]
@@ -61,7 +61,7 @@ new-ui = ["dep:cliclack", "dep:fastrand"]
 
 [dev-dependencies]
 assert_cmd = "~2.1"
-bstr = "~1.13"
+bstr = "~1.14"
 indoc = "~2.0"
 predicates = "~3.1"
 url = "~2.5"
