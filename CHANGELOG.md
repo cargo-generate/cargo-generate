@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/cargo-generate/cargo-generate/compare/0.24.0...HEAD)
 
+## [0.26.1] 2026-12-08
+[0.26.1]: https://github.com/cargo-generate/cargo-generate/compare/0.26.0...0.26.1
+
+### ✨ Features
+
+- Let templates opt out of workspace registration ([#1817](https://github.com/cargo-generate/cargo-generate/issues/1817))
+- Run final hooks in the generated destination ([#1818](https://github.com/cargo-generate/cargo-generate/issues/1818))
+
+### 📖 Documentation
+
+- Explain when template hooks run ([#1819](https://github.com/cargo-generate/cargo-generate/issues/1819))
+- Explain conditional expressions and placeholder order ([#1820](https://github.com/cargo-generate/cargo-generate/issues/1820))
+
+### 🛠️ Maintenance
+
+- Bump cliclack from 0.5.6 to 0.5.7
+- Bump bstr from 1.13.1 to 1.14.0
+- Bump cargo-util-schemas from 0.14.3 to 0.15.0
+- Bump toml from 1.1.8+spec-1.1.0 to 1.2.3+spec-1.1.0
+- Bump walkdir from 2.5.0 to 2.5.1
+- Bump anstyle from 1.0.14 to 1.0.15
+
+### 🤕 Fixes
+
+- Confine hook filesystem access to the template dir ([#1833](https://github.com/cargo-generate/cargo-generate/issues/1833))
+
+
 ## [0.26.0] 2026-10-30
 [0.26.0]: https://github.com/cargo-generate/cargo-generate/compare/0.25.1...0.26.0
 
