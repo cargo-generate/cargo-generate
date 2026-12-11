@@ -17,7 +17,7 @@ use std::{
 pub const LIST_SEP: &str = ",";
 
 pub fn name() -> Result<String> {
-    let valid_ident = regex::Regex::new(r"^([a-zA-Z][a-zA-Z0-9_-]+)$")?;
+    let valid_ident = regex::Regex::new(r"^[a-zA-Z_][a-zA-Z0-9_-]*$")?;
     let project_var = TemplateSlots {
         var_name: "crate_name".into(),
         prompt: "Project Name".into(),
