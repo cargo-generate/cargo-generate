@@ -412,6 +412,15 @@ fn expand_template(
 
     let project_name_input = ProjectNameInput::try_from((&liquid_object, user_parsed_input))?;
     let project_name = ProjectName::from((&project_name_input, user_parsed_input));
+    if !user_parsed_input.force()
+        && project_name
+            .as_ref()
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_digit)
+    {
+        bail!("Project name '{project_name}' cannot start with a digit");
+    }
     let crate_name = CrateName::from(&project_name_input);
     let destination = ProjectDir::try_from((&project_name_input, user_parsed_input))?;
     if !user_parsed_input.init() {
