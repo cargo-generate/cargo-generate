@@ -34,12 +34,24 @@ impl Display for ProjectName {
 }
 
 pub fn sanitize_project_name(name: &str) -> String {
-    let snake_case_project_name = name.to_snake_case();
+    let snake_case_project_name =
+        normalize_preserving_leading_underscores(name, str::to_snake_case);
     if snake_case_project_name == name {
         snake_case_project_name
     } else {
-        name.to_kebab_case()
+        normalize_preserving_leading_underscores(name, str::to_kebab_case)
     }
+}
+
+// heck removes leading separators, but leading underscores are valid in crate names.
+pub(super) fn normalize_preserving_leading_underscores(
+    name: &str,
+    normalize: impl FnOnce(&str) -> String,
+) -> String {
+    let unprefixed = name.trim_start_matches('_');
+    let prefix = &name[..name.len() - unprefixed.len()];
+    let name = normalize(unprefixed);
+    format!("{prefix}{name}")
 }
 
 #[cfg(test)]

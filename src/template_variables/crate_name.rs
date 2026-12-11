@@ -2,14 +2,17 @@ use std::fmt::Display;
 
 use heck::ToSnakeCase;
 
-use super::ProjectNameInput;
+use super::{project_name::normalize_preserving_leading_underscores, ProjectNameInput};
 
 #[derive(Debug)]
 pub struct CrateName(String);
 
 impl From<&ProjectNameInput> for CrateName {
     fn from(project_name_input: &ProjectNameInput) -> Self {
-        let crate_name = project_name_input.as_ref().to_snake_case();
+        let crate_name = normalize_preserving_leading_underscores(
+            project_name_input.as_ref(),
+            str::to_snake_case,
+        );
         Self(crate_name)
     }
 }
