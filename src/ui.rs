@@ -142,7 +142,7 @@ mod ui_classic {
     }
 
     pub fn editor(initial: &str) -> Result<Option<String>> {
-        Ok(Editor::new().edit(initial)?)
+        Ok(Editor::default().edit(initial)?)
     }
 }
 
