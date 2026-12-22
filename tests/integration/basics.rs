@@ -1025,7 +1025,8 @@ fn error_message_for_invalid_repo_or_user() {
         .stderr(
             predicates::str::contains(r#"Please check if the Git user / repository exists"#)
                 .from_utf8(),
-        );
+        )
+        .stderr(predicates::str::contains("private repository").from_utf8());
 }
 
 #[cfg(feature = "git")]
