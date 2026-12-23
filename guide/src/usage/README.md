@@ -115,6 +115,16 @@ cargo install cargo-generate --locked --no-default-features --features git
 Such a build still accepts `--try-new-ui`, so existing scripts keep working; it prints a warning and
 uses the classic UI.
 
+## Cargo gen - alias
+
+`cargo gen` requires a [cargo alias](https://doc.rust-lang.org/cargo/reference/config.html#alias)
+to be configured in your `$CARGO_HOME/config.toml` (by default `$HOME/.cargo/config.toml`) like this:
+
+```toml
+[alias]
+gen = "generate"
+```
+
 ## Http(s) proxy
 
 New in version [0.7.0] is automatic proxy usage. So, if http(s)\_PROXY env variables are provided, they
