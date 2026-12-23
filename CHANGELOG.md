@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/cargo-generate/cargo-generate/compare/0.24.0...HEAD)
 
+## [0.26.2] 2026-12-23
+[0.26.2]: https://github.com/cargo-generate/cargo-generate/compare/0.26.1...0.26.2
+
+### 📖 Documentation
+
+- Restore the cargo gen alias section ([#1849](https://github.com/cargo-generate/cargo-generate/issues/1849))
+
+### 🛠️ Maintenance
+
+- Bump walkdir from 2.5.1 to 3.1.0
+- Bump indoc from 2.0.8 to 2.0.9 ([#1847](https://github.com/cargo-generate/cargo-generate/issues/1847))
+
+### 🤕 Fixes
+
+- Replace deprecated Editor::new after dialoguer 0.12.1 bump
+- Explain a missing repo vs a private one on clone failure ([#1846](https://github.com/cargo-generate/cargo-generate/issues/1846))
+
+
 ## [0.26.1] 2026-12-08
 [0.26.1]: https://github.com/cargo-generate/cargo-generate/compare/0.26.0...0.26.1
 
