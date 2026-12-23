@@ -28,7 +28,7 @@ commandline, as there is no counter-option!
 When favorites are available, they can be generated simply by invoking:
 
 ```cli
-cargo gen <favorite>
+cargo generate <favorite>
 ```
 
 or slightly more involved:
