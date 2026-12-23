@@ -160,8 +160,7 @@ impl GitCloneCmd {
             other => other,
         };
 
-        let mut prepare_clone = prepare_clone(url.clone(), &dest)
-            .context("Please check if the Git user / repository exists.")?;
+        let mut prepare_clone = prepare_clone(url.clone(), &dest).context(CLONE_ERROR_CONTEXT)?;
 
         prepare_clone = match target {
             Some(CheckoutTarget::Ref(name)) => prepare_clone.with_ref_name(Some(name.as_str()))?,
@@ -185,7 +184,7 @@ impl GitCloneCmd {
 
         let (mut prepare_checkout, _) = prepare_clone
             .fetch_then_checkout(gix::progress::Discard, &gix::interrupt::IS_INTERRUPTED)
-            .context("Please check if the Git user / repository exists.")?;
+            .context(CLONE_ERROR_CONTEXT)?;
 
         let (repo, _) = prepare_checkout
             .main_worktree(gix::progress::Discard, &gix::interrupt::IS_INTERRUPTED)
@@ -206,6 +205,16 @@ impl GitCloneCmd {
         Ok(branch)
     }
 }
+
+/// Context attached to a failed clone.
+///
+/// gix cannot tell a missing repository from a private one: both answer
+/// with an authentication challenge, so a typo in the URL ends up at a
+/// username prompt. Name both possibilities instead of implying the
+/// repository exists and only the user is wrong.
+const CLONE_ERROR_CONTEXT: &str = "Please check if the Git user / repository exists. \
+     If it is a private repository, authenticate with Git credentials \
+     or pass an SSH URL together with `--identity`.";
 
 /// Initialize + update submodules recursively using gix only.
 ///
