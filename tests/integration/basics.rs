@@ -48,6 +48,67 @@ fn it_can_use_a_specified_path() {
 }
 
 #[test]
+fn it_preserves_leading_underscores_in_rust_project_names() {
+    let template = tempdir()
+        .with_default_manifest()
+        .file("crate-name.txt", "{{crate_name}}")
+        .build();
+    let dir = tempdir().build();
+
+    binary()
+        .arg("--silent")
+        .arg_name("_example_project")
+        .arg_path(template.path())
+        .current_dir(dir.path())
+        .assert()
+        .success();
+
+    assert!(dir
+        .read("_example_project/Cargo.toml")
+        .contains(r#"name = "_example_project""#));
+    assert_eq!(
+        dir.read("_example_project/crate-name.txt"),
+        "_example_project"
+    );
+}
+
+#[test]
+fn it_rejects_unforced_project_names_starting_with_a_digit() {
+    let template = tempdir().with_default_manifest().build();
+    let dir = tempdir().build();
+
+    binary()
+        .arg("--silent")
+        .arg_name("3example")
+        .arg_path(template.path())
+        .current_dir(dir.path())
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("cannot start with a digit").from_utf8());
+
+    assert!(!dir.path().join("3example").exists());
+}
+
+#[test]
+fn it_keeps_forced_names_for_non_cargo_templates() {
+    let template = tempdir()
+        .file("project-name.txt", "{{project-name}}")
+        .build();
+    let dir = tempdir().build();
+
+    binary()
+        .arg("--silent")
+        .arg("--force")
+        .arg_name("3example")
+        .arg_path(template.path())
+        .current_dir(dir.path())
+        .assert()
+        .success();
+
+    assert_eq!(dir.read("3example/project-name.txt"), "3example");
+}
+
+#[test]
 fn it_uses_the_default_subtemplate_in_silent_mode() {
     let template = tempdir()
         .file(
