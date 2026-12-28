@@ -253,7 +253,7 @@ jobs:
         if: ${{ env.SSH_E2E != 'true' }}
         run: cargo llvm-cov --all-features --workspace  --codecov --output-path codecov.json
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         with:
