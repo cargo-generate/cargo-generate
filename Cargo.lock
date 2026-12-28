@@ -271,9 +271,9 @@ dependencies = [
 
 [[package]]
 name = "cargo-util-schemas"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f6852a6fffb5443e5c26155532745f3db7eec431e31581da2f844c0a437c8ff"
+checksum = "53b7d20349009e8ce935a7d68656a6774819196221d93db0110a670518df5445"
 dependencies = [
  "jiff 0.2.38",
  "semver",
