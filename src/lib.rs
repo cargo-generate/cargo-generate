@@ -75,8 +75,8 @@ use user_parsed_input::UserParsedInput;
 use workspace_member::WorkspaceMemberStatus;
 
 /// Shorten a path for display: replace home dir with `~/`, abbreviate all
-/// intermediate directories to their first character, but keep the last
-/// two components (parent + leaf) intact.
+/// intermediate directories to their first character (after the dot of a
+/// hidden directory), but keep the last two components (parent + leaf) intact.
 ///
 /// Example: `/Users/me/workspaces/rust/cargo-generate-org/cargo-generate/foo`
 ///       -> `~/w/r/c/cargo-generate/foo`
@@ -116,8 +116,9 @@ fn shorten_path(path: &Path) -> String {
         if i == 0 && has_tilde && s == "~" {
             parts.push("~".to_string());
         } else if i < len - keep_count {
-            // abbreviate to first char
-            parts.push(s.chars().next().unwrap_or('.').to_string());
+            // abbreviate to first char, after the dot of a hidden directory
+            let kept = if s.starts_with('.') { 2 } else { 1 };
+            parts.push(s.chars().take(kept).collect());
         } else {
             parts.push(s.to_string());
         }
@@ -754,7 +755,7 @@ fn check_cargo_generate_version(template_config: &Config) -> Result<(), anyhow::
 
 #[cfg(test)]
 mod tests {
-    use crate::extract_toml_string;
+    use crate::{extract_toml_string, shorten_path};
     use std::{fs, io::Write, path::Path};
     use tempfile::TempDir;
 
@@ -770,6 +771,18 @@ mod tests {
 
         fs::File::create(&path)?.write_all(contents.as_ref().as_ref())?;
         Ok(())
+    }
+
+    #[test]
+    fn shorten_path_keeps_the_dot_of_hidden_directories() {
+        let home = home::home_dir().unwrap();
+        let shortened = |path: &str| shorten_path(&home.join(path)).replace('\\', "/");
+
+        assert_eq!(
+            shortened(".cache/templates/my-project"),
+            "~/.c/templates/my-project"
+        );
+        assert_eq!(shortened("work/rust/my-project"), "~/w/rust/my-project");
     }
 
     #[test]
